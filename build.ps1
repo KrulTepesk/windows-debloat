@@ -1,9 +1,11 @@
 # junta as partes de src/ num .bat so (dist/Windows_Debloat.bat) e gera o .zip
 # uso:  .\build.ps1                         -> usa versao e repositorio do projeto.json
-#       .\build.ps1 -Versao 4.2 -Repo usuario/windows-debloat
+#       .\build.ps1 -Exe                    -> tambem gera o "Windows Debloat.exe" (so no Windows)
+#       .\build.ps1 -Versao 4.3 -Repo usuario/windows-debloat
 # roda no Windows PowerShell 5 e no PowerShell 7 (Windows, Linux, GitHub Actions)
+# quem nao quer abrir o PowerShell pode so dar dois cliques no compilar.bat
 
-param([string]$Versao, [string]$Repo)
+param([string]$Versao, [string]$Repo, [switch]$Exe)
 $ErrorActionPreference = 'Stop'
 
 $raiz = $PSScriptRoot
@@ -11,11 +13,12 @@ $cfg  = [IO.File]::ReadAllText((Join-Path $raiz 'projeto.json')) | ConvertFrom-J
 if (-not $Versao) { $Versao = "$($cfg.versao)" }
 $repo = $(if ($Repo) { $Repo } else { "$($cfg.repo)" }).Trim()
 
-# com o repositorio preenchido, o programa avisa quando sair versao nova
+# com o repositorio preenchido, o programa avisa quando sair versao nova.
+# o versao.txt vai junto de cada Release, entao "latest/download" sempre aponta pra mais nova
 $urlVersao = ''
 $urlBaixar = ''
 if ($repo) {
-    $urlVersao = "https://raw.githubusercontent.com/$repo/main/versao.txt"
+    $urlVersao = "https://github.com/$repo/releases/latest/download/versao.txt"
     $urlBaixar = "https://github.com/$repo/releases/latest"
 }
 
@@ -45,9 +48,37 @@ $zip = Join-Path $dist 'Windows_Debloat.zip'
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path $saida -DestinationPath $zip
 
-# arquivo que o programa consulta pra saber se tem versao nova
+# arquivo que o programa consulta pra saber se tem versao nova (sobe junto na Release)
 if ($urlBaixar) {
-    [IO.File]::WriteAllText((Join-Path $raiz 'versao.txt'), "$Versao|$urlBaixar`n", (New-Object Text.UTF8Encoding $false))
+    [IO.File]::WriteAllText((Join-Path $dist 'versao.txt'), "$Versao|$urlBaixar`n", (New-Object Text.UTF8Encoding $false))
 }
-
 "pronto: $saida  (v$Versao)"
+
+if ($Exe) {
+    if ($env:OS -ne 'Windows_NT') { throw 'o .exe so da pra gerar no Windows' }
+
+    # o .exe roda so a parte em PowerShell (tudo depois do primeiro #>)
+    $ps1 = Join-Path $dist 'WindowsDebloat.ps1'
+    $icoArq = Join-Path $dist 'icone.ico'
+    [IO.File]::WriteAllText($ps1, ($txt.Substring($txt.IndexOf("`n#>") + 3) -replace "`n", "`r`n"), (New-Object Text.UTF8Encoding $true))
+    Copy-Item (Join-Path $src 'icone.ico') $icoArq -Force
+
+    if (-not (Get-Module -ListAvailable ps2exe)) {
+        "baixando o PS2EXE (modulo gratuito do PowerShell Gallery)..."
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        if (-not (Get-PackageProvider -ListAvailable -Name NuGet -ErrorAction SilentlyContinue)) {
+            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
+        }
+        Install-Module ps2exe -Scope CurrentUser -Force -AllowClobber
+    }
+    Import-Module ps2exe
+
+    # versao do arquivo precisa ter 4 numeros (4.2 -> 4.2.0.0)
+    $v4 = ((@($Versao.Split('.')) + @('0', '0', '0', '0'))[0..3]) -join '.'
+    $exeArq = Join-Path $dist 'Windows Debloat.exe'
+    Invoke-ps2exe -inputFile $ps1 -outputFile $exeArq -iconFile $icoArq -noConsole -STA -requireAdmin `
+        -title 'Windows Debloat' -product 'Windows Debloat' -description 'Otimizador do Windows para jogos' -version $v4 | Out-Null
+    Remove-Item $ps1, $icoArq -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path $exeArq)) { throw 'o .exe nao foi criado' }
+    "pronto: $exeArq"
+}

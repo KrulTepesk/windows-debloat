@@ -32,6 +32,26 @@ Se aparecer "O Windows protegeu o computador", clique em **Mais informações** 
 
 Tudo o que o programa faz fica em `C:\ProgramData\WindowsDebloat\log.txt`.
 
+## Compilar você mesmo
+
+Se preferir não baixar o programa pronto, dá pra montar a partir do código, que é todo aberto em `src/`:
+
+1. Na página do repositório, clique em **Code** > **Download ZIP** (ou baixe o **Source code (zip)** de uma Release).
+2. Extraia a pasta.
+3. Dê dois cliques em `compilar.bat` e escolha:
+   - **1** para gerar o `Windows_Debloat.bat`
+   - **2** para gerar o `.bat` e também o `Windows Debloat.exe` (na primeira vez ele baixa o [PS2EXE](https://github.com/MScholtes/PS2EXE), um módulo gratuito do PowerShell)
+4. Os arquivos aparecem na pasta `dist`.
+
+Quem preferir o terminal:
+
+```powershell
+.\build.ps1          # só o .bat
+.\build.ps1 -Exe     # .bat e .exe
+```
+
+O `.exe` gerado pede administrador sozinho e tem o mesmo ícone do programa. Como não tem assinatura digital paga, o Windows e alguns antivírus podem estranhar na primeira vez.
+
 ## Estrutura do projeto
 
 ```
@@ -42,28 +62,21 @@ src/                 o código, separado por parte (montado em ordem pelo númer
   ...
   tela.xaml          o visual da janela
   icone.ico          o ícone
-build.ps1            junta tudo em dist/Windows_Debloat.bat e gera o .zip
+build.ps1            junta tudo em dist/Windows_Debloat.bat (e no .exe, com -Exe)
+compilar.bat         atalho de dois cliques pro build.ps1
 projeto.json         versão e repositório usados no build local
 .github/workflows/   publicação automática
 ```
 
-Para mexer: edite os arquivos em `src/` e rode no PowerShell:
-
-```powershell
-.\build.ps1
-```
-
-O resultado sai em `dist/`.
-
 ## Publicar uma versão nova
 
-Pelo site do GitHub: aba **Actions** > **Publicar versão** > **Run workflow** > digite a versão (ex: `4.2`).
+Pelo site do GitHub: aba **Actions** > **Publicar versão** > **Run workflow** > digite a versão (ex: `4.3`).
 
 Ou pelo terminal:
 
 ```bash
-git tag v4.2
+git tag v4.3
 git push --tags
 ```
 
-O GitHub monta o `.bat`, cria a Release com o `.zip` e atualiza o `versao.txt`. Quem estiver usando uma versão antiga vê o aviso **"Versão nova disponível"** na barra lateral do programa.
+O GitHub monta o `.bat` e cria a Release com o `.zip` e o `versao.txt`, sem fazer commit nenhum no repositório. Quem estiver usando uma versão antiga vê o aviso **"Versão nova disponível"** na barra lateral do programa.

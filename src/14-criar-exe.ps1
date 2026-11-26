@@ -32,7 +32,7 @@ function Cria-Exe {
             }
             Import-Module ps2exe -ErrorAction Stop
             Invoke-ps2exe -inputFile "$b\WindowsDebloat.ps1" -outputFile $out -iconFile "$b\icone.ico" -noConsole -STA -requireAdmin `
-                -title 'Windows Debloat' -product 'Windows Debloat' -description 'Otimizador do Windows para jogos' -version "$v.0.0" | Out-Null
+                -title 'Windows Debloat' -product 'Windows Debloat' -description 'Otimizador do Windows para jogos' -version (((@($v.Split('.')) + @('0', '0', '0', '0'))[0..3]) -join '.') | Out-Null
             if (Test-Path $out) { 'ok' } else { 'o .exe não foi criado' }
         } catch { $_.Exception.Message }
     }
