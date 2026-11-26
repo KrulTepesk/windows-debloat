@@ -1,0 +1,3 @@
+# o build.ps1 converte tudo pra CRLF na hora de montar o .bat, entao aqui guarda normal
+* text=auto eol=lf
+*.ico binary

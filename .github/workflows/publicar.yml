@@ -1,0 +1,56 @@
+# publica uma versao nova sozinho:
+#   - pela aba Actions > "Publicar versão" > Run workflow (digita a versão, ex: 4.2)
+#   - ou criando uma tag:  git tag v4.2  &&  git push --tags
+# ele monta o .bat, cria a Release com o .zip e atualiza o versao.txt
+# (quem estiver com versão antiga recebe o aviso de atualização no programa)
+
+name: Publicar versão
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Versão nova (ex: 4.2)'
+        required: true
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Descobrir a versão
+        id: v
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.versao }}" ]; then V="${{ github.event.inputs.versao }}"; else V="${GITHUB_REF_NAME#v}"; fi
+          echo "versao=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Montar o .bat
+        shell: pwsh
+        run: ./build.ps1 -Versao '${{ steps.v.outputs.versao }}' -Repo '${{ github.repository }}'
+
+      - name: Criar a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.v.outputs.versao }}" \
+            dist/Windows_Debloat.zip \
+            --target main \
+            --title "Windows Debloat ${{ steps.v.outputs.versao }}" \
+            --generate-notes
+
+      - name: Atualizar o versao.txt
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add versao.txt
+          git diff --cached --quiet || git commit -m "versão ${{ steps.v.outputs.versao }}"
+          git push origin main
